@@ -25,6 +25,7 @@ from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import TimeSeriesSplit
 from sklearn.neighbors import NearestNeighbors
+from threadpoolctl import threadpool_limits
 
 from .dataset import FEATURE_LABELS, OUTCOMES, TRADE_FEATURES
 
@@ -33,6 +34,9 @@ TARGET = OUTCOMES.index("target")
 
 # Volontairement prudent : peu de feuilles, beaucoup d'exemples par feuille, régularisation.
 # Les marchés sont bruités ; un modèle trop souple apprend le bruit.
+# Sur quelques milliers de lignes, trop de threads se gênent : 4 est ~5x plus rapide que 10.
+N_THREADS = 4
+
 GBM_PARAMS = {
     "learning_rate": 0.05,
     "max_iter": 200,
@@ -56,6 +60,20 @@ def _full_proba(model, X: np.ndarray) -> np.ndarray:
 
 def _logit_inputs(p: np.ndarray) -> np.ndarray:
     return np.log(np.clip(p, 1e-6, 1.0))
+
+
+def _trainable(X: np.ndarray) -> np.ndarray:
+    """Remplace les colonnes entièrement vides par 0 (ex. SMA 200 au début de l'historique).
+
+    HistGradientBoosting ne sait pas découper une colonne sans aucune valeur ; une colonne
+    constante, elle, est simplement ignorée.
+    """
+    empty = np.isnan(X).all(axis=0)
+    if not empty.any():
+        return X
+    X = X.copy()
+    X[:, empty] = 0.0
+    return X
 
 
 # --------------------------------------------------------------------------- 3.3
@@ -103,24 +121,29 @@ class ProbModel:
         if self.uses_baseline_:
             return self  # trop peu d'exemples : les fréquences historiques sont plus fiables
 
+        with threadpool_limits(N_THREADS):
+            return self._fit_gbm(trades)
+
+    def _fit_gbm(self, trades: pd.DataFrame) -> ProbModel:
         X, y = trades[TRADE_FEATURES].to_numpy(float), _codes(trades["outcome"])
         seed = self.cfg.get("random_state", 42)
 
         oof, oof_y = [], []
         for past, nxt in TimeSeriesSplit(self.folds).split(X):
-            fold = HistGradientBoostingClassifier(**GBM_PARAMS, random_state=seed).fit(X[past], y[past])
+            fold = HistGradientBoostingClassifier(**GBM_PARAMS, random_state=seed).fit(_trainable(X[past]), y[past])
             oof.append(_full_proba(fold, X[nxt]))
             oof_y.append(y[nxt])
         self.calibrator_ = LogisticRegression(C=1.0).fit(_logit_inputs(np.vstack(oof)), np.concatenate(oof_y))
 
-        self.gbm_ = HistGradientBoostingClassifier(**GBM_PARAMS, random_state=seed).fit(X, y)
+        self.gbm_ = HistGradientBoostingClassifier(**GBM_PARAMS, random_state=seed).fit(_trainable(X), y)
         self.explainer_ = None
         return self
 
     def predict_proba(self, trades: pd.DataFrame) -> pd.DataFrame:
         if self.uses_baseline_:
             return self.baseline_.predict_proba(trades)
-        raw = _full_proba(self.gbm_, trades[TRADE_FEATURES].to_numpy(float))
+        with threadpool_limits(N_THREADS):
+            raw = _full_proba(self.gbm_, trades[TRADE_FEATURES].to_numpy(float))
         p = _full_proba(self.calibrator_, _logit_inputs(raw))
         return pd.DataFrame(p, columns=PROBA_COLUMNS, index=trades.index)
 

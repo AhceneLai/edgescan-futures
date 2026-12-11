@@ -6,7 +6,9 @@ from pathlib import Path
 
 import yaml
 
+from . import backtest as bt
 from . import data
+from .backtest_report import write_report
 from .dataset import build_dataset
 from .features import compute_features
 from .levels import daily_levels, describe_plan, trade_plan
@@ -87,12 +89,32 @@ def scan(cfg: dict, source: str) -> None:
     print("Outil d'aide à la décision, pas un conseil en investissement.")
 
 
+def backtest(cfg: dict, source: str, with_robustness: bool) -> None:
+    """Walk-forward sur tout l'historique, puis rapport dans reports/backtest/."""
+    bars = data.load_all(cfg["contracts"], source, raw_dir=cfg["paths"]["raw_data"])
+    trades, _ = build_dataset(bars, cfg)
+    print(f"{len(trades)} trades labellisés. Walk-forward en cours (environ 1 min 30)…")
+    pred = bt.walk_forward(trades, cfg)
+    if pred.empty:
+        print("Pas assez d'historique pour un walk-forward.")
+        return
+    robust = None
+    if with_robustness:
+        print("Tests de robustesse en cours (6 walk-forwards de plus, environ 9 min)…")
+        robust = bt.robustness(bars, pred, cfg, trades)
+    path = write_report(pred, cfg, Path(cfg["paths"]["reports"]) / "backtest", robust)
+    text = path.read_text(encoding="utf-8")
+    print(text[text.index("## Verdicts") : text.index("## Qualité")].strip())
+    print(f"\nRapport complet : {path}")
+
+
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(prog="edgescan", description="EdgeScan — scanner de futures")
     p.add_argument("command", choices=["download", "quality", "scan", "backtest", "review"])
     p.add_argument("--config", default="config.yaml")
     p.add_argument("--source", default="yfinance", choices=["yfinance", "csv", "synthetic"])
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--robustness", action="store_true", help="backtest : ajoute les tests de robustesse (plus long)")
     a = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     with open(a.config, encoding="utf-8") as f:
@@ -104,5 +126,7 @@ def main(argv=None) -> None:
         quality(cfg, a.source)
     elif a.command == "scan":
         scan(cfg, a.source)
+    elif a.command == "backtest":
+        backtest(cfg, a.source, a.robustness)
     else:
         print(f"Commande '{a.command}' pas encore implémentée ({len(cfg['contracts'])} contrats configurés).")

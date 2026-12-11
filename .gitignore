@@ -7,6 +7,7 @@ data/raw/
 data/store/
 data/signal_log.csv
 reports/*.md
+reports/backtest/
 
 # macOS
 .DS_Store

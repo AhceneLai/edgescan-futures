@@ -109,6 +109,14 @@ def test_small_dataset_falls_back_to_baseline():
     assert model.explain(trades.iloc[:2]) == [[], []]
 
 
+def test_feature_empty_in_early_history():
+    # Au début de l'historique, certaines features n'existent pas encore (SMA 200) : pas de plantage.
+    trades, _ = make_trades(n=1000)
+    trades.loc[:400, "dist_sma200_atr"] = np.nan
+    p = ProbModel(CFG).fit(trades).predict_proba(trades.iloc[-5:])
+    assert np.allclose(p.sum(axis=1), 1)
+
+
 def test_unsorted_trades_are_rejected():
     trades, _ = make_trades(n=500)
     with pytest.raises(ValueError, match="triés"):

@@ -2,7 +2,7 @@
 VENV := .venv
 BIN  := $(VENV)/bin
 
-.PHONY: help install test lint format run data quality clean
+.PHONY: help install test lint format run data quality backtest clean
 
 help:  ## Affiche cette aide
 	@grep -E '^[a-z]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-8s %s\n", $$1, $$2}'
@@ -31,6 +31,9 @@ data:  ## Télécharge / met à jour les barres journalières Yahoo et les enreg
 
 quality:  ## Contrôle qualité des données -> reports/data_quality.md
 	$(BIN)/edgescan quality
+
+backtest:  ## Backtest walk-forward + robustesse -> reports/backtest/report.md
+	$(BIN)/edgescan backtest --robustness
 
 clean:  ## Supprime les caches
 	rm -rf .pytest_cache .ruff_cache build src/*.egg-info
