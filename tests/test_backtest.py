@@ -161,7 +161,10 @@ def test_block_grid_is_anchored_to_the_calendar(trades):
 
 
 def test_robustness(bars, trades, pred):
-    robust = bt.robustness(bars, pred, CFG, trades)
+    seen = []
+    robust = bt.robustness(bars, pred, CFG, trades, on_variant=lambda label, cfg, variant: seen.append((label, len(variant))))
+    assert [label for label, _ in seen] == ["stop -20 %", "stop +20 %", "objectif -20 %", "objectif +20 %"]
+    assert all(n > 0 for _, n in seen)
     shifts = robust["dates de réentraînement décalées"]
     assert list(shifts.index) == ["décalage 0 j", "décalage 21 j", "décalage 42 j"]
     assert {"frais doublés", "paramètres ±20 %", "par année (tout prendre)", "par contrat (tout prendre)"} <= set(robust)
@@ -183,6 +186,21 @@ def test_report_files(pred, tmp_path):
     assert "## Verdicts" in text
     assert "Le modèle bat-il les fréquences par setup ?" in text
     assert "| fréquence globale |" in text
+    assert "## Tests multiples" in text and "## Données : rolls et trades ambigus" in text
+    assert "| meilleur quintile — hors fenêtres de roll |" in text
+
+
+def test_report_deflated_sharpe_uses_trial_log(pred, tmp_path):
+    from edgescan import validation as val
+
+    log = tmp_path / "trials.csv"
+    val.record_trial(log, val.trial_row(pred, bt.top_quintile(pred), CFG, "dev", "config"))
+    trials = val.load_trials(log)
+    path = write_report(pred, CFG, tmp_path, trials=trials, title="Essai", note="Note de test.")
+    text = path.read_text(encoding="utf-8")
+    assert text.startswith("# Essai\n\nNote de test.")
+    assert "Avantage une fois corrigé du nombre d'essais" in text
+    assert "1 essai(s) au journal" in text
     assert len(pd.read_csv(tmp_path / "predictions.csv")) == len(pred)
 
 

@@ -143,9 +143,13 @@ def trade_features(signals: pd.DataFrame, feat: pd.DataFrame, levels: pd.DataFra
 
 
 def cost_per_contract(spec: dict, costs: dict) -> float:
-    """Frais d'un aller-retour en $ : commission + slippage, à l'entrée et à la sortie."""
+    """Frais d'un aller-retour en $ : commission + slippage, à l'entrée et à la sortie.
+
+    Un contrat peut avoir sa propre commission (spec["commission_per_side"], ex. les micros).
+    """
+    commission = spec.get("commission_per_side", costs["commission_per_side"])
     slippage = costs["slippage_ticks_per_side"] * spec["tick"] * spec["multiplier"]
-    return 2 * (costs["commission_per_side"] + slippage)
+    return 2 * (commission + slippage)
 
 
 def label_trades(signals: pd.DataFrame, bars: pd.DataFrame, spec: dict, costs: dict) -> pd.DataFrame:

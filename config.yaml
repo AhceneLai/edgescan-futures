@@ -3,23 +3,34 @@
 # ---------------------------------------------------------------
 
 # Contrats suivis. symbol = ticker yfinance (contrat continu) ou nom du CSV dans data/raw/
-# multiplier = valeur en $ d'un point ; tick = plus petit pas de cotation
+# multiplier = valeur en $ d'un point ; tick = plus petit pas de cotation ; micro = contrat 10 fois plus petit
 contracts:
-  ES: { symbol: "ES=F", name: "E-mini S&P 500",  multiplier: 50,   tick: 0.25 }
-  NQ: { symbol: "NQ=F", name: "E-mini Nasdaq-100", multiplier: 20, tick: 0.25 }
-  CL: { symbol: "CL=F", name: "Crude Oil WTI",   multiplier: 1000, tick: 0.01 }
-  GC: { symbol: "GC=F", name: "Gold",            multiplier: 100,  tick: 0.10 }
+  ES: { symbol: "ES=F", name: "E-mini S&P 500",    multiplier: 50,   tick: 0.25, micro: MES }
+  NQ: { symbol: "NQ=F", name: "E-mini Nasdaq-100", multiplier: 20,   tick: 0.25, micro: MNQ }
+  CL: { symbol: "CL=F", name: "Crude Oil WTI",     multiplier: 1000, tick: 0.01, micro: MCL }
+  GC: { symbol: "GC=F", name: "Gold",              multiplier: 100,  tick: 0.10, micro: MGC }
+
+# Contrats micro (5.2) : mêmes prix, 1/10 de la taille. Commission propre (frais IBKR + bourse,
+# approximatifs : à vérifier sur la grille du courtier). Plus chers par point que les standards.
+micros:
+  MES: { name: "Micro E-mini S&P 500",    multiplier: 5,   tick: 0.25, commission_per_side: 0.85 }
+  MNQ: { name: "Micro E-mini Nasdaq-100", multiplier: 2,   tick: 0.25, commission_per_side: 0.85 }
+  MCL: { name: "Micro WTI Crude Oil",     multiplier: 100, tick: 0.01, commission_per_side: 0.85 }
+  MGC: { name: "Micro Gold",              multiplier: 10,  tick: 0.10, commission_per_side: 0.85 }
 
 # Frais réalistes, par contrat et par côté (entrée OU sortie)
 costs:
   commission_per_side: 2.50      # $
   slippage_ticks_per_side: 1     # ticks
 
-# Gestion du risque
+# Gestion du risque (phase 5). Le risque d'un trade = perte au stop, frais compris.
 account:
   equity: 100000                 # $
-  risk_per_trade_pct: 0.5        # % du capital risqué par trade (distance au stop)
+  risk_per_trade_pct: 0.5        # % du capital perdu si le stop est touché
   max_trades_per_day: 3
+  max_daily_loss_pct: 1.5        # perte max de la journée si TOUS les stops sont touchés (et pause si déjà perdu)
+  max_correlated_risk_pct: 1.0   # risque cumulé max sur des positions qui perdent ensemble
+  correlation_threshold: 0.7     # corrélation (x sens des trades) à partir de laquelle deux positions "perdent ensemble"
 
 # Setups : stop et objectif exprimés en multiples d'ATR(14) de la veille.
 # Tous les trades : entrée à l'ouverture du jour J+1, sortie au stop, à l'objectif
@@ -41,14 +52,24 @@ model:
   n_jobs: 2                      # backtest : blocs entraînés en parallèle (x 4 threads chacun)
   random_state: 42
 
+# Validation (4.6)
+# Échantillon réservé : les trades entrés à partir de cette date ne servent à aucun réglage.
+# `edgescan backtest` s'arrête avant ; `edgescan backtest --final` les ouvre UNE seule fois.
+# Attention : 2025-2026 a déjà été vu dans le rapport de la phase 4 (tableau par année). Pour les
+# 4 setups actuels, cet échantillon n'est donc pas vierge ; il l'est pour toute idée testée après.
+validation:
+  holdout_start: "2025-01-01"
+
 # Filtres pour qu'un setup devienne une "opportunité"
 selection:
   min_prob_target: 0.30
   min_expected_r: 0.10           # espérance minimale nette de frais, en R
 
-# Simulation Monte Carlo du P&L de la journée
+# Simulation Monte Carlo du P&L de la journée (5.3)
 montecarlo:
-  n_sims: 20000
+  n_sims: 20000                  # scan du soir
+  n_sims_backtest: 4000          # validation historique (un Monte Carlo par soir)
+  seed: 42
 
 # Alertes (les secrets se mettent dans des variables d'environnement, jamais ici)
 alerts:
@@ -61,3 +82,4 @@ paths:
   macro_calendar: data/macro_calendar.csv
   reports: reports
   signal_log: data/signal_log.csv
+  trials: docs/trials.csv         # journal des essais (versionné) : sert au Deflated Sharpe

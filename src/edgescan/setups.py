@@ -43,9 +43,10 @@ SETUP_RATIONALE = {
 COLUMNS = ["date", "symbol", "setup", "direction", "close", "atr", "stop_atr", "target_atr", "reason", "rationale"]
 
 
-def fr(x: float, decimals: int = 1) -> str:
-    """Nombre au format français : 1,5 au lieu de 1.5."""
-    return f"{x:,.{decimals}f}".replace(",", " ").replace(".", ",")
+def fr(x: float, decimals: int = 1, signed: bool = False) -> str:
+    """Nombre au format français : 1,5 au lieu de 1.5 (signed : +1,5 pour un nombre positif)."""
+    sign = "+" if signed else ""
+    return f"{x:{sign},.{decimals}f}".replace(",", " ").replace(".", ",")
 
 
 # --------------------------------------------------------------------------- détection

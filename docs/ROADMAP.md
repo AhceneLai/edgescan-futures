@@ -4,48 +4,49 @@ Plan détaillé : [EdgeScan_Plan_de_realisation.docx](EdgeScan_Plan_de_realisati
 Une tâche = un commit (convention `type(module): description`). Cocher au fur et à mesure.
 
 ## Phase 0 — Mise en place (≈ 4 h)
-- [ ] 0.1 Dépôt GitHub, licence MIT, description et topics — `chore: initial project structure`
-- [ ] 0.2 Renommer le package `fds` en `edgescan` — `refactor: rename package to edgescan`
-- [ ] 0.3 Outillage : venv, ruff, pre-commit, Makefile — `chore: add dev tooling`
-- [ ] 0.4 CI : lint + tests à chaque push, badge README — `ci: run lint and tests on push`
-- [ ] 0.5 Fournisseurs de données (IBKR / Databento), clés dans `.env` — `docs: document data providers`
+- [x] 0.1 Dépôt GitHub, licence MIT, description et topics — `chore: initial project structure`
+- [x] 0.2 Renommer le package `fds` en `edgescan` — `refactor: rename package to edgescan`
+- [x] 0.3 Outillage : venv, ruff, pre-commit, Makefile — `chore: add dev tooling`
+- [x] 0.4 CI : lint + tests à chaque push, badge README — `ci: run lint and tests on push`
+- [x] 0.5 Fournisseurs de données (IBKR / Databento), clés dans `.env` — `docs: document data providers`
 
 ## Phase 1 — Données historiques (≈ 20 h)
-- [ ] 1.1 Chargeur yfinance (ES, NQ, CL, GC) — `feat(data): yfinance loader`
+- [x] 1.1 Chargeur yfinance (ES, NQ, CL, GC) — `feat(data): yfinance loader`
 - [ ] 1.2 Chargeur pro, barres 1 min + journalières — `feat(data): databento/ibkr historical loader`
-- [ ] 1.3 Contrats continus ajustés aux rolls — `feat(data): back-adjusted continuous contracts`
-- [ ] 1.4 Calendrier des séances CME — `feat(data): CME session calendar`
-- [ ] 1.5 Stockage barres et signaux — `feat(storage): bars and signals schema`
-- [ ] 1.6 Contrôles qualité — `feat(data): data quality checks`
-- [ ] 1.7 Données synthétiques — `test(data): synthetic data generator`
+- [ ] 1.3 Contrats continus ajustés aux rolls — `feat(data): back-adjusted continuous contracts` (en attendant : fenêtres de roll, 4.6)
+- [x] 1.4 Calendrier des séances CME — `feat(data): CME session calendar`
+- [x] 1.5 Stockage barres et signaux — `feat(storage): bars and signals schema`
+- [x] 1.6 Contrôles qualité — `feat(data): data quality checks`
+- [x] 1.7 Données synthétiques — `test(data): synthetic data generator`
 
 ## Phase 2 — Indicateurs et setups (≈ 12 h)
-- [ ] 2.1 Indicateurs journaliers normalisés ATR — `feat(features): daily indicators`
-- [ ] 2.2 Test anti-biais d'anticipation — `test(features): no look-ahead`
+- [x] 2.1 Indicateurs journaliers normalisés ATR — `feat(features): daily indicators`
+- [x] 2.2 Test anti-biais d'anticipation — `test(features): no look-ahead`
 - [ ] 2.3 Indicateurs intraday — `feat(features): intraday indicators`
-- [ ] 2.4 Les 4 setups + justification — `feat(setups): daily setups with rationale`
-- [ ] 2.5 Niveaux clés du jour — `feat(setups): key daily levels`
+- [x] 2.4 Les 4 setups + justification — `feat(setups): daily setups with rationale`
+- [ ] 2.5 Niveaux clés du jour — `feat(setups): key daily levels` (journaliers faits ; intraday en attente des données 1 min)
 
 ## Phase 3 — Labels et modèle de probabilités (≈ 20 h)
-- [ ] 3.1 Labellisation 3 issues avec frais — `feat(dataset): trade labelling with costs`
-- [ ] 3.2 Features orientées dans le sens du trade — `feat(dataset): direction-adjusted features`
-- [ ] 3.3 Modèle de référence — `feat(model): baseline frequencies`
-- [ ] 3.4 LightGBM calibré — `feat(model): calibrated gradient boosting`
-- [ ] 3.5 Explications SHAP — `feat(model): SHAP explanations`
-- [ ] 3.6 Situations comparables — `feat(model): similar historical trades`
+- [x] 3.1 Labellisation 3 issues avec frais — `feat(dataset): trade labelling with costs`
+- [x] 3.2 Features orientées dans le sens du trade — `feat(dataset): direction-adjusted features`
+- [x] 3.3 Modèle de référence — `feat(model): baseline frequencies`
+- [x] 3.4 LightGBM calibré — `feat(model): calibrated gradient boosting` (HistGradientBoosting : LightGBM demande libomp)
+- [x] 3.5 Explications SHAP — `feat(model): SHAP explanations`
+- [x] 3.6 Situations comparables — `feat(model): similar historical trades`
 
 ## Phase 4 — Backtest et validation (≈ 15 h)
-- [ ] 4.1 Walk-forward — `feat(backtest): walk-forward validation`
-- [ ] 4.2 Métriques et calibration — `feat(backtest): metrics and calibration`
-- [ ] 4.3 Sélection vs tout prendre — `feat(backtest): selection vs baseline`
-- [ ] 4.4 Tests de robustesse — `feat(backtest): robustness tests`
-- [ ] 4.5 Rapport de backtest — `feat(backtest): backtest report`
+- [x] 4.1 Walk-forward — `feat(backtest): walk-forward validation`
+- [x] 4.2 Métriques et calibration — `feat(backtest): metrics and calibration`
+- [x] 4.3 Sélection vs tout prendre — `feat(backtest): selection vs baseline`
+- [x] 4.4 Tests de robustesse — `feat(backtest): robustness tests`
+- [x] 4.5 Rapport de backtest — `feat(backtest): backtest report`
+- [x] 4.6 Validation renforcée : journal des essais, Deflated Sharpe, échantillon réservé, fenêtres de roll — `feat(validation): deflated sharpe, trial log, holdout and roll windows`
 
 ## Phase 5 — Gestion du risque (≈ 8 h)
-- [ ] 5.1 Espérance nette — `feat(risk): expected value`
-- [ ] 5.2 Taille de position + micros — `feat(risk): position sizing with micros`
-- [ ] 5.3 Monte Carlo corrélé — `feat(risk): correlated Monte Carlo`
-- [ ] 5.4 Limites de risque — `feat(risk): daily risk limits`
+- [x] 5.1 Espérance nette — `feat(risk): expected value`
+- [x] 5.2 Taille de position + micros — `feat(risk): position sizing with micros`
+- [x] 5.3 Monte Carlo corrélé — `feat(risk): correlated Monte Carlo`
+- [x] 5.4 Limites de risque — `feat(risk): daily risk limits`
 
 ## Phase 6 — Moteur temps réel 24 h/24 (≈ 30 h)
 - [ ] 6.1 Flux en direct — `feat(live): market data stream`

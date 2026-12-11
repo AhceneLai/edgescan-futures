@@ -18,6 +18,7 @@ des données jamais vues (paper trading, phase 11).
 from __future__ import annotations
 
 import copy
+from collections.abc import Callable
 
 import numpy as np
 import pandas as pd
@@ -210,9 +211,18 @@ def top_quintile(pred: pd.DataFrame) -> pd.Series:
 
 
 def robustness(
-    bars: dict[str, pd.DataFrame], pred: pd.DataFrame, cfg: dict, trades: pd.DataFrame | None = None
+    bars: dict[str, pd.DataFrame],
+    pred: pd.DataFrame,
+    cfg: dict,
+    trades: pd.DataFrame | None = None,
+    on_variant: Callable[[str, dict, pd.DataFrame], None] | None = None,
 ) -> dict[str, pd.DataFrame]:
-    """Les mêmes conclusions tiennent-elles quand on change les hypothèses ?"""
+    """Les mêmes conclusions tiennent-elles quand on change les hypothèses ?
+
+    trades     : trades de développement (sans l'échantillon réservé) ; reconstruits sinon.
+    on_variant : appelé avec (nom, config, prédictions) pour chaque variante de paramètres, qui est un
+                 nouvel essai à inscrire au journal (validation.record_trial).
+    """
     out = {}
 
     # Dates de réentraînement décalées : le résultat ne doit pas dépendre du jour où tombe chaque bloc.
@@ -247,8 +257,11 @@ def robustness(
         "objectif +20 %": {"target": 1.2},
     }.items():
         variant_cfg = scale_setups(cfg, **kwargs)
-        trades, _ = build_dataset(bars, variant_cfg)
-        variant = walk_forward(trades, variant_cfg)
+        variant_trades, _ = build_dataset(bars, variant_cfg)
+        variant_trades = variant_trades[variant_trades["entry_date"] <= trades["entry_date"].max()]
+        variant = walk_forward(variant_trades, variant_cfg)
+        if on_variant is not None:
+            on_variant(label, variant_cfg, variant)
         sel = selections(variant, variant_cfg)
         scores = brier_scores(variant)
         rows[label] = {

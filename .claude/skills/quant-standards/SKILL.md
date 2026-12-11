@@ -34,9 +34,11 @@ Pour chaque changement touchant `features.py`, `setups.py`, `dataset.py`, `model
 Chaque variante essayée (nouveau setup, autre stop/objectif, autre seuil, autre feature, autre modèle) est un **essai**.
 Le meilleur de N essais est biaisé vers le haut, même sans aucun avantage réel.
 
-- **Journal des essais** : chaque backtest dont on regarde le résultat est ajouté à `docs/TRIALS.md` (date, ce qui a
-  changé, Sharpe par trade, t-stat, nombre de trades). Le créer s'il n'existe pas. N = nombre de lignes.
-- **Deflated Sharpe Ratio** (Bailey & López de Prado, 2014) pour juger le meilleur essai :
+- **Journal des essais** : `edgescan backtest` inscrit automatiquement chaque configuration dans `docs/trials.csv`
+  (empreinte de la config, Sharpe par trade, t-stat, trades ; variantes ±20 % comprises). N = lignes `dev` + `robustesse`.
+  Un backtest lancé autrement (notebook, script) doit y être ajouté avec `validation.record_trial`.
+- **Deflated Sharpe Ratio** (Bailey & López de Prado, 2014), implémenté dans `validation.deflated_sharpe` et
+  affiché dans le rapport :
 
   ```
   SR̂     = Sharpe par trade (non annualisé), T = nombre de trades
@@ -51,15 +53,16 @@ Le meilleur de N essais est biaisé vers le haut, même sans aucun avantage rée
 
 ## 3. Échantillon réservé
 
-Les 2 dernières années de données (à fixer une fois et noter dans `docs/TRIALS.md`) sont **réservées** : aucun réglage,
-aucune sélection de setup ne les regarde. On ne les ouvre qu'une seule fois, pour la stratégie finale. Si le résultat y
-est mauvais, on ne retouche pas et on ne relance pas : la stratégie est rejetée.
+Les trades entrés depuis `validation.holdout_start` (2025-01-01) sont **réservés** : `edgescan backtest` s'arrête avant,
+aucun réglage ni sélection de setup ne les regarde. `edgescan backtest --final` les ouvre une seule fois (refusé ensuite,
+l'ouverture est inscrite au journal). Si le résultat y est mauvais, on ne retouche pas et on ne relance pas : la
+stratégie est rejetée. 2025-2026 a déjà été vu à la phase 4 : pour les 4 setups actuels, ce n'est pas un test vierge.
 
 ## 4. Données
 
 - **Rolls** : les séries continues Yahoo (`ES=F`, …) ne sont pas ajustées. Les sauts de roll faussent ATR, gaps, niveaux et
-  labels. Toute conclusion doit le mentionner tant que les séries ne sont pas ajustées (back-adjustment par différence
-  pour les niveaux en points, par ratio pour les rendements), ou les dates de roll exclues.
+  signaux. En attendant des données par échéance (1.3), le rapport compare les résultats avec et sans les signaux tombés
+  dans une fenêtre de roll (`validation.near_roll`, calendrier d'échéances CME). Toute conclusion doit tenir hors fenêtres.
 - **Ordre intrajournalier inconnu** : stop et objectif touchés le même jour = stop (conservateur), avec le drapeau
   `ambiguous`. Rapporter la part de trades ambigus avec chaque résultat.
 - Jours fériés et séances courtes via `sessions.py`, jamais en dur.
@@ -90,7 +93,6 @@ décision, pas un conseil en investissement.
 
 ## Chantiers ouverts (à jour au 2026-12-10)
 
-- Deflated Sharpe et journal des essais pas encore implémentés dans `backtest.py` / le rapport.
-- Séries continues non ajustées aux rolls (`data.py`).
-- Échantillon réservé pas encore défini.
+- Séries continues non ajustées aux rolls (`data.py`) : il faut des données par échéance (tâche 1.3).
+- Purge et embargo : inutiles tant que l'horizon des labels est d'une séance ; à ajouter si l'horizon s'allonge.
 - Résultat de la phase 4 : aucun avantage prouvé ; `bollinger_reversion` significativement négatif (t = −4,3).
